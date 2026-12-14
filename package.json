@@ -1,0 +1,17 @@
+{
+  "name": "circuit-notes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev --host 127.0.0.1 --port 5173 --strictPort",
+    "build": "vitepress build",
+    "preview": "vite preview --host 127.0.0.1 --outDir .vitepress/dist"
+  },
+  "devDependencies": {
+    "lxgw-wenkai-webfont": "1.7.0",
+    "markdown-it": "^14.1.0",
+    "markdown-it-mathjax3": "^4.3.2",
+    "vitepress": "^1.6.4",
+    "vue": "^3.5.13"
+  }
+}
