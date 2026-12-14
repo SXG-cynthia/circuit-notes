@@ -5,6 +5,7 @@ import { data as notes } from './notes.data.js'
 import Header from './Header.vue'
 import Sidebar from './Sidebar.vue'
 import ReaderPanel from './ReaderPanel.vue'
+import FindBar from './FindBar.vue'
 import Symbols from './Symbols.vue'
 import Icon from './Icon.vue'
 
@@ -71,6 +72,11 @@ function keyboard(e) {
 }
 
 const article = ref(null)
+const finder = ref(null)
+async function locate(file, term) {
+  await nextTick()
+  if (current.value?.file === file) finder.value?.show(article.value, term)
+}
 const headings = ref([])
 const active = ref('')
 const scrolled = ref(false)
@@ -171,6 +177,7 @@ onUnmounted(() => {
     <main class="layout" v-else><div><h1>找不到这篇笔记</h1><a :href="withBase('/')">返回笔记首页 →</a></div></main>
     <button class="action" id="top" title="返回顶部" :hidden="!scrolled" @click="open('notes')"><Icon name="up" /></button>
     <div id="toast" role="status" :hidden="!message">{{ message }}</div>
-    <ReaderPanel ref="panel" :recent="recent" :saved="saved" />
+    <FindBar v-if="current" :key="current.file" ref="finder" />
+    <ReaderPanel ref="panel" :recent="recent" :saved="saved" @find="locate" />
   </div>
 </template>

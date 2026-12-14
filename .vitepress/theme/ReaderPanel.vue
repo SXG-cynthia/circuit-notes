@@ -3,7 +3,9 @@ import { computed, nextTick, ref } from 'vue'
 import { useData, useRouter, withBase } from 'vitepress'
 import { data as notes } from './notes.data.js'
 import Icon from './Icon.vue'
+import { MatchedText, keywordsOf, keywordPattern } from './search.js'
 
+const emit = defineEmits(['find'])
 const props = defineProps(['saved', 'recent'])
 const { theme } = useData()
 const router = useRouter()
@@ -15,7 +17,8 @@ const query = ref('')
 const selection = ref(0)
 const labels = { search: '搜索笔记', tags: '标签', archive: '笔记归档', saved: '我的收藏', recent: '最近阅读', zoom: '查看原图', about: '关于电路笔记', copy: '复制笔记链接' }
 const tags = computed(() => [...new Set(notes.flatMap(n => n.tags))])
-const keywords = computed(() => query.value.trim().toLowerCase().split(/\s+/).filter(Boolean))
+const keywords = computed(() => keywordsOf(query.value))
+const pattern = computed(() => keywordPattern(keywords.value))
 const results = computed(() => {
   if (kind.value === 'saved' || kind.value === 'recent') {
     return props[kind.value].map(file => notes.find(n => n.file === file)).filter(Boolean)
@@ -48,13 +51,19 @@ async function show(name, value = '') {
   if (name === 'copy') input.value.select()
   dialog.value.querySelector('.panel-body').scrollTop = 0
 }
+async function choose(event, note) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  const term = kind.value === 'search' ? query.value.trim() : ''
+  dialog.value.close()
+  await router.go(withBase(note.url))
+  emit('find', note.file, term)
+}
 async function keydown(event) {
   const count = results.value.length
   if (event.isComposing || !count) return
   if (event.key === 'Enter') {
-    event.preventDefault()
-    dialog.value.close()
-    router.go(withBase(results.value[selection.value].url))
+    choose(event, results.value[selection.value])
   } else if (['ArrowDown','ArrowUp'].includes(event.key)) {
     event.preventDefault()
     selection.value = (selection.value + count + (event.key === 'ArrowDown' ? 1 : -1)) % count
@@ -91,10 +100,13 @@ defineExpose({ show })
         <p v-if="!results.length" class="empty">{{ kind === 'saved' ? '还没有收藏。点击文章标题旁的书签即可收藏。' : '没有匹配的笔记' }}</p>
         <template v-for="(note,i) in results" :key="note.file">
           <h4 v-if="kind === 'archive' && results[i-1]?.date !== note.date">{{ note.date }}</h4>
-          <a class="result" :class="{pick: kind === 'search' && selection === i}" :href="withBase(note.url)" @click="dialog.close()">
+          <!-- vp-raw 避免内置路由抢先处理，鼠标与回车都等待同一次导航。 -->
+          <a class="result vp-raw" :class="{pick: kind === 'search' && selection === i}" :href="withBase(note.url)" @click="choose($event, note)">
             <Icon name="file" />
-            <div><strong>{{ note.title }}</strong><small>{{ note.group }}　{{ note.tags.map(t => '#' + t).join('　') }}</small>
-              <small v-if="query">{{ snippet(note) }}</small>
+            <div>
+              <strong><MatchedText :text="note.title" :pattern="pattern" /></strong>
+              <small><MatchedText :text="[note.group, ...note.tags.map(t => '#' + t)].join('　')" :pattern="pattern" /></small>
+              <small v-if="query"><MatchedText :text="snippet(note)" :pattern="pattern" /></small>
             </div>
           </a>
         </template>
