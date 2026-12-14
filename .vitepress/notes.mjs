@@ -32,12 +32,17 @@ export function noteMarkdown(md) {
         }
         if (item.type !== 'image') continue
         const src = item.attrGet('src') || ''
-        if (!/^\.\/assets\/[^/]+$/.test(src)) continue
-        const name = decodeURI(src.slice('./assets/'.length))
-        const folder = resolve(source, posix.dirname(file))
-        if (existsSync(resolve(folder, 'assets', name))) continue
-        if (existsSync(resolve(folder, 'pic', name))) {
-          item.attrSet('src', './pic/' + encodeURIComponent(name))
+        const path = decodeURI(src).replaceAll('\\', '/')
+        const legacy = /^\.\/assets\/[^/]+$/.test(path)
+        if (!legacy && !/^[A-Za-z]:\//.test(path)) continue
+        const name = posix.basename(path)
+        if (!name || name === '.' || name === '..') continue
+        const dir = posix.dirname(file)
+        if (legacy && existsSync(resolve(source, dir, 'assets', name))) continue
+        // 绝对路径只匹配仓库内的同名图片，不读取写作者机器上的原路径。
+        const image = legacy ? posix.join(dir, 'pic', name) : posix.join('pic', name)
+        if (existsSync(resolve(source, image))) {
+          item.attrSet('src', './' + posix.relative(dir, image).split('/').map(encodeURIComponent).join('/'))
         } else {
           item.type = 'html_inline'
           item.content = `<span class="missing-image">原图待补：${md.utils.escapeHtml(name)}</span>`
